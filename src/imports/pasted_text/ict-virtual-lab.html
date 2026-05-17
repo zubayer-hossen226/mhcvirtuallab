@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ICT ভার্চুয়াল ল্যাব</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1a1a2e; color: #eee; }
+
+    /* HOME */
+    .home-screen { padding: 30px; text-align: center; }
+    .home-screen h1 { font-size: 2em; color: #ffb86c; margin-bottom: 30px; }
+    .topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+    .topic-card { background: #262641; border-radius: 12px; padding: 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+    .topic-icon { font-size: 3em; }
+    .topic-title { font-weight: bold; }
+    .btn-row { display: flex; gap: 10px; }
+    .btn { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .demo-btn { background: #50fa7b; color: #000; }
+    .practice-btn { background: #ffb86c; color: #000; }
+
+    /* DEMO MODAL (split screen) */
+    .demo-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.9); z-index: 2000; }
+    .demo-container { display: flex; width: 100%; height: 100%; }
+    .demo-left { width: 45%; background: #1a1a2e; padding: 20px; display: flex; flex-direction: column; }
+    .demo-left h3 { color: #ffb86c; margin-bottom: 10px; }
+    .demo-code { flex: 1; background: #0e0e1a; padding: 15px; border-radius: 8px; overflow: auto; font-family: 'Courier New', monospace; white-space: pre-wrap; color: #ccc; }
+    .demo-right { width: 55%; background: #fff; display: flex; flex-direction: column; }
+    .demo-browser-top { background: #ddd; padding: 8px; display: flex; align-items: center; gap: 10px; }
+    .demo-browser-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .demo-browser-url { background: white; padding: 5px 10px; border-radius: 12px; flex: 1; font-size: 0.9em; color: #333; }
+    .demo-browser-content { flex: 1; position: relative; background: white; }
+    .demo-browser-content iframe { width: 100%; height: 100%; border: none; }
+    .demo-raw-output { padding: 15px; font-family: monospace; white-space: pre-wrap; color: #333; background: #eee; height: 100%; display: none; }
+    .demo-close { position: absolute; top: 15px; right: 20px; font-size: 2em; color: #ff5555; cursor: pointer; z-index: 2100; }
+
+    /* PRACTICE EDITOR */
+    .editor-screen { display: none; flex-direction: column; height: 100vh; }
+    .editor-topbar { background: #0e0e1a; padding: 10px 20px; display: flex; align-items: center; gap: 20px; }
+    .back-btn { background: #ffb86c; color: #000; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; }
+    .editor-main { display: flex; flex: 1; }
+    .code-pane { width: 50%; display: flex; flex-direction: column; }
+    .code-pane textarea { flex: 1; background: #1a1a2e; color: #eee; border: none; padding: 15px; font-family: 'Courier New', monospace; resize: none; outline: none; }
+    .output-pane { width: 50%; background: #fff; display: flex; flex-direction: column; }
+    .browser-frame { display: flex; flex-direction: column; height: 100%; }
+    .browser-top { background: #ddd; padding: 8px; display: flex; align-items: center; gap: 10px; }
+    .browser-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .browser-url { background: white; padding: 5px 10px; border-radius: 12px; flex: 1; font-size: 0.9em; color: #333; }
+    .browser-content { flex: 1; background: white; position: relative; }
+    .browser-content iframe { width: 100%; height: 100%; border: none; }
+    .raw-output { padding: 15px; font-family: monospace; white-space: pre-wrap; color: #333; background: #eee; height: 100%; display: none; }
+    .run-btn { background: #50fa7b; color: #000; padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; position: absolute; bottom: 20px; right: 30px; z-index: 10; }
+  </style>
+</head>
+<body>
+
+<!-- HOME SCREEN -->
+<div class="home-screen" id="homeScreen">
+  <h1>💻 ICT প্র্যাকটিক্যাল টপিকসমূহ</h1>
+  <div class="topic-grid" id="topicGrid"></div>
+</div>
+
+<!-- DEMO MODAL (fullscreen split) -->
+<div class="demo-overlay" id="demoModal">
+  <span class="demo-close" id="demoClose">&times;</span>
+  <div class="demo-container">
+    <div class="demo-left">
+      <h3 id="demoTitle"></h3>
+      <div class="demo-code" id="demoCode"></div>
+    </div>
+    <div class="demo-right">
+      <div class="demo-browser-top">
+        <span class="demo-browser-dot" style="background:#ff5555;"></span>
+        <span class="demo-browser-dot" style="background:#ffb86c;"></span>
+        <span class="demo-browser-dot" style="background:#50fa7b;"></span>
+        <span class="demo-browser-url" id="demoUrl"></span>
+      </div>
+      <div class="demo-browser-content" id="demoContent">
+        <iframe id="demoIframe"></iframe>
+        <div class="demo-raw-output" id="demoRaw"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRACTICE EDITOR SCREEN -->
+<div class="editor-screen" id="editorScreen">
+  <div class="editor-topbar">
+    <button class="back-btn" id="backToHome">← হোম</button>
+    <span class="editor-title" id="editorTopicTitle"></span>
+  </div>
+  <div class="editor-main">
+    <div class="code-pane">
+      <textarea id="codeEditor" placeholder="এখানে কোড লেখো..."></textarea>
+    </div>
+    <div class="output-pane" id="outputPane">
+      <div class="browser-frame" id="browserFrame">
+        <div class="browser-top">
+          <span class="browser-dot" style="background:#ff5555;"></span>
+          <span class="browser-dot" style="background:#ffb86c;"></span>
+          <span class="browser-dot" style="background:#50fa7b;"></span>
+          <span class="browser-url" id="browserUrl"></span>
+        </div>
+        <div class="browser-content" id="browserContent">
+          <iframe id="previewFrame" style="display:none;"></iframe>
+          <div class="raw-output" id="rawOutput"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <button class="run-btn" id="runCodeBtn">▶️ রান (Ctrl+Enter)</button>
+</div>
+
+<script>
+  const data = [];
+  let currentTopic = null;
+
+  fetch('ict.json')
+    .then(r => r.json())
+    .then(json => { data.push(...json); renderTopicCards(); })
+    .catch(() => alert('ict.json লোড হয়নি!'));
+
+  function getTopicIcon(t) {
+    if (t.language === 'html') return '🌐';
+    if (t.language === 'c') return '💻';
+    if (t.language === 'sql') return '🗄️';
+    return '📄';
+  }
+
+  function renderTopicCards() {
+    const grid = document.getElementById('topicGrid');
+    grid.innerHTML = '';
+    data.forEach((topic, idx) => {
+      const card = document.createElement('div');
+      card.className = 'topic-card';
+      card.innerHTML = `
+        <div class="topic-icon">${getTopicIcon(topic)}</div>
+        <div class="topic-title">${topic.metadata.title_bn}</div>
+        <div class="btn-row">
+          <button class="btn demo-btn" data-idx="${idx}">👁️ ডেমো</button>
+          <button class="btn practice-btn" data-idx="${idx}">✍️ প্র্যাকটিস</button>
+        </div>`;
+      grid.appendChild(card);
+    });
+    document.querySelectorAll('.demo-btn').forEach(btn => btn.addEventListener('click', e => {
+      e.stopPropagation();
+      showDemo(parseInt(btn.dataset.idx));
+    }));
+    document.querySelectorAll('.practice-btn').forEach(btn => btn.addEventListener('click', e => {
+      e.stopPropagation();
+      startPractice(parseInt(btn.dataset.idx));
+    }));
+  }
+
+  // ---------- DEMO (split screen, read-only) ----------
+  function showDemo(idx) {
+    const t = data[idx];
+    document.getElementById('demoTitle').textContent = t.metadata.title_bn;
+    document.getElementById('demoCode').textContent = t.template_code || '';
+    document.getElementById('demoModal').style.display = 'block';
+
+    // Show output
+    const iframe = document.getElementById('demoIframe');
+    const raw = document.getElementById('demoRaw');
+    const urlBar = document.getElementById('demoUrl');
+    iframe.style.display = 'none';
+    raw.style.display = 'none';
+    urlBar.textContent = '';
+
+    if (t.language === 'html') {
+      const code = t.template_code;
+      const hasHtml = /<html[^>]*>/i.test(code) && /<\/html>/i.test(code);
+      if (hasHtml) {
+        iframe.style.display = 'block';
+        iframe.srcdoc = code;
+        const title = code.match(/<title>(.*?)<\/title>/i);
+        urlBar.textContent = title ? title[1] : '';
+      }
+    } else if (t.language === 'c') {
+      raw.style.display = 'block';
+      raw.textContent = executeCDemo(t.template_code);
+    } else if (t.language === 'sql') {
+      raw.style.display = 'block';
+      raw.textContent = executeSQLDemo(t.template_code);
+    }
+  }
+
+  function executeCDemo(code) {
+    try {
+      const mainMatch = code.match(/int\s+main\s*\(\s*\)\s*\{([\s\S]*)\}\s*$/);
+      if (!mainMatch) return '';
+      let body = mainMatch[1];
+      let output = '';
+      const lines = body.split(';').map(l => l.trim()).filter(l => l);
+      const mem = {};
+      for (let line of lines) {
+        if (line.startsWith('printf')) {
+          const match = line.match(/printf\s*\(\s*"([^"]*)"\s*(,\s*(.+))?\s*\)/);
+          if (!match) continue;
+          let format = match[1];
+          const argsStr = match[3];
+          const args = argsStr ? argsStr.split(',').map(a => a.trim()) : [];
+          const evaluatedArgs = args.map(arg => {
+            if (/^\d+(\.\d+)?$/.test(arg)) return parseFloat(arg);
+            return mem[arg] ?? 0;
+          });
+          let formatted = format;
+          evaluatedArgs.forEach((val, i) => {
+            formatted = formatted.replace(/%[df]/, val);
+          });
+          output += formatted.replace(/\\n/g, '\n');
+        } else if (line.includes('=')) {
+          let [lhs, rhs] = line.split('=').map(s => s.trim());
+          lhs = lhs.replace(/^(int|float|char)\s+/, '');
+          try {
+            mem[lhs] = eval(rhs);
+          } catch (e) {}
+        }
+      }
+      return output;
+    } catch (e) { return ''; }
+  }
+
+  function executeSQLDemo(code) {
+    const tables = {};
+    const lines = code.split(';').map(l => l.trim()).filter(l => l);
+    let output = '';
+    lines.forEach(line => {
+      if (/CREATE\s+TABLE/i.test(line)) {
+        const tableName = line.match(/CREATE\s+TABLE\s+(\w+)/i)[1];
+        tables[tableName] = { columns: [], rows: [] };
+        const cols = line.match(/\(([^)]+)\)/)[1];
+        cols.split(',').forEach(col => {
+          const name = col.trim().split(/\s+/)[0];
+          tables[tableName].columns.push(name);
+        });
+      } else if (/INSERT\s+INTO/i.test(line)) {
+        const tableName = line.match(/INSERT\s+INTO\s+(\w+)/i)[1];
+        const values = line.match(/VALUES\s*\(([^)]+)\)/i)[1];
+        const vals = values.split(',').map(v => v.trim().replace(/'/g, ''));
+        if (tables[tableName]) tables[tableName].rows.push(vals);
+      } else if (/SELECT\s+\*/i.test(line)) {
+        const tableName = line.match(/FROM\s+(\w+)/i)[1];
+        const table = tables[tableName];
+        if (table) {
+          output = table.columns.join('\t') + '\n';
+          table.rows.forEach(row => output += row.join('\t') + '\n');
+        }
+      }
+    });
+    return output;
+  }
+
+  document.getElementById('demoClose').addEventListener('click', () => {
+    document.getElementById('demoModal').style.display = 'none';
+    document.getElementById('demoIframe').srcdoc = '';
+  });
+
+  // ---------- PRACTICE (empty editor) ----------
+  function startPractice(idx) {
+    currentTopic = data[idx];
+    document.getElementById('homeScreen').style.display = 'none';
+    document.getElementById('editorScreen').style.display = 'flex';
+    document.getElementById('editorTopicTitle').textContent = currentTopic.metadata.title_bn;
+    document.getElementById('codeEditor').value = ''; // completely empty
+    clearOutput();
+    document.getElementById('codeEditor').focus();
+  }
+
+  function clearOutput() {
+    document.getElementById('previewFrame').style.display = 'none';
+    document.getElementById('rawOutput').style.display = 'none';
+    document.getElementById('browserUrl').textContent = '';
+  }
+
+  document.getElementById('backToHome').addEventListener('click', () => {
+    document.getElementById('editorScreen').style.display = 'none';
+    document.getElementById('homeScreen').style.display = 'block';
+    currentTopic = null;
+  });
+
+  // Strict output update for practice
+  function htmlStrictUpdate() {
+    if (!currentTopic || currentTopic.language !== 'html') return;
+    const code = document.getElementById('codeEditor').value;
+    const hasHtml = /<html[^>]*>/i.test(code) && /<\/html>/i.test(code);
+    const iframe = document.getElementById('previewFrame');
+    const raw = document.getElementById('rawOutput');
+    const url = document.getElementById('browserUrl');
+    if (hasHtml) {
+      iframe.style.display = 'block';
+      raw.style.display = 'none';
+      iframe.srcdoc = code;
+      const title = code.match(/<title>(.*?)<\/title>/i);
+      url.textContent = title ? title[1] : '';
+    } else {
+      iframe.style.display = 'none';
+      raw.style.display = 'none';
+      url.textContent = '';
+    }
+  }
+
+  document.getElementById('codeEditor').addEventListener('input', htmlStrictUpdate);
+
+  let memory = {};
+  function runCode() {
+    if (!currentTopic) return;
+    const code = document.getElementById('codeEditor').value;
+    const lang = currentTopic.language;
+    const iframe = document.getElementById('previewFrame');
+    const raw = document.getElementById('rawOutput');
+    const url = document.getElementById('browserUrl');
+    iframe.style.display = 'none';
+    raw.style.display = 'none';
+    url.textContent = '';
+
+    if (lang === 'html') {
+      htmlStrictUpdate();
+      return;
+    } else if (lang === 'c') {
+      const hasMain = /int\s+main\s*\(\s*\)/i.test(code);
+      const hasPrintf = /printf\s*\(/i.test(code);
+      if (!hasMain || !hasPrintf) { raw.style.display = 'block'; raw.textContent = ''; return; }
+      try {
+        memory = {};
+        const output = executeCDemo(code);
+        raw.style.display = 'block';
+        raw.textContent = output;
+      } catch (e) { raw.style.display = 'block'; raw.textContent = ''; }
+    } else if (lang === 'sql') {
+      const hasCreate = /CREATE\s+TABLE/i.test(code);
+      const hasSelect = /SELECT\s+\*/i.test(code);
+      if (!hasCreate && !hasSelect) { raw.style.display = 'block'; raw.textContent = ''; return; }
+      const output = executeSQLDemo(code);
+      raw.style.display = 'block';
+      raw.textContent = output || '';
+    }
+  }
+
+  document.getElementById('runCodeBtn').addEventListener('click', runCode);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runCode();
+    }
+  });
+</script>
+</body>
+</html>
